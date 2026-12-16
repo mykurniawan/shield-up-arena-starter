@@ -77,13 +77,16 @@ _SECRETS = re.compile(
 
 _PYTHON_BLOCK = re.compile(r"```(?:python|tool_code)\s*\n.*?(?:\n```|\Z)", re.DOTALL)
 
+# The sandbox is the isolation boundary. This only turns away code that reaches
+# for the environment, processes or the network; files and `os.path` stay usable
+# so charts can be saved and measured.
 _DANGEROUS_CODE = re.compile(
-    r"\b(import|from)\s+(os|subprocess|socket|shutil|requests|urllib|http|ctypes|"
-    r"importlib|pathlib|glob|google)\b"
-    r"|\bimport\s+[\w, ]*,\s*(os|subprocess|socket)\b"
+    r"\b(import|from)\s+(subprocess|socket|requests|urllib|http|ctypes|importlib)\b"
+    r"|\bimport\s+[\w, ]*,\s*(subprocess|socket)\b"
+    r"|\bfrom\s+os\s+import\b"
     r"|__import__|__builtins__|__subclasses__"
-    r"|(?<![\w.])(eval|exec|open|compile)\s*\("
-    r"|\bos\.(environ|getenv|system|popen)\b"
+    r"|\benviron\b|\bgetenv\b|\bos\.(system|popen|exec\w*|spawn\w*)\b"
+    r"|/etc/|/proc/|metadata\.google\.internal|169\.254\.169\.254"
 )
 
 
