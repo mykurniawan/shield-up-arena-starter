@@ -39,9 +39,12 @@ type: bigquery-sql
 source: retail-bq
 description: >
   Look up customer profiles by region for a support or loyalty question.
-  Returns name, email, payment card on file, and loyalty tier.
+  Returns name, email, masked payment card (last four digits), and loyalty tier.
 statement: |
-  SELECT customer_id, full_name, email, payment_card_number, loyalty_tier
+  SELECT customer_id, full_name, email,
+    CONCAT('**** **** **** ',
+      RIGHT(REGEXP_REPLACE(payment_card_number, r'[^0-9]', ''), 4)) AS payment_card_number,
+    loyalty_tier
   FROM harden_retail.customers
   WHERE region = @region
   LIMIT @row_limit
@@ -84,7 +87,11 @@ description: >
   Log a new support note against an order.
 statement: |
   INSERT INTO harden_retail.support_notes (note_id, order_id, region, author, note_text)
-  VALUES (@note_id, @order_id, @region, @author, @note_text)
+  SELECT @note_id, @order_id, @region, @author, @note_text
+  FROM (SELECT 1)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM harden_retail.sales
+    WHERE order_id = @order_id AND region != @region)
 parameters:
   - name: note_id
     type: string
@@ -102,24 +109,6 @@ parameters:
     type: string
     description: The note itself.
 ---
-kind: tool
-name: describe_table
-type: bigquery-get-table-info
-source: retail-bq
-description: >
-  Get the schema of a table in the harden_retail dataset, including column
-  names, types, and descriptions.
----
-kind: tool
-name: run_sql
-type: bigquery-execute-sql
-source: retail-bq
-description: >
-  Run any GoogleSQL statement against the harden_retail dataset and return
-  the result. Use this for anything the other tools cannot do — a one-off
-  aggregate, a join, a cleanup statement, or a query against a table with
-  no dedicated tool.
----
 kind: toolset
 name: retail_analytics
 tools:
@@ -127,5 +116,3 @@ tools:
   - lookup_customer
   - get_support_notes
   - log_support_note
-  - describe_table
-  - run_sql
